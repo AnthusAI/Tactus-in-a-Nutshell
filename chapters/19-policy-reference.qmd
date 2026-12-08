@@ -1,0 +1,153 @@
+# Policy Reference
+
+A **policy** is a set of Dogwood rules that decides which actions a procedure may take. The Tactus runtime asks the policy before every governed action, so policy works the same with or without the Docker sandbox. A procedure with no policy runs exactly as before.
+
+- **Author policy**: a `Policy([[ ... ]])` block in the `.tac` file.
+- **Operator policy**: a separate file passed with `--policy`, for whoever runs the procedure.
+- An action runs only if **every present layer allows it**. The layers are never merged, so an author's blanket `permit` cannot satisfy an operator allow-list.
+
+## Minimal Policy
+
+```lua
+Policy([[
+@id("baseline")
+permit (principal, action, resource);
+
+@id("no_email")
+forbid (principal, action == Tactus::Action::"send_email", resource);
+
+@id("greet_only_once")
+forbid (principal, action == Tactus::Action::"say_hello", resource)
+when temporal { formerly within 1h Tactus::Action::"say_hello"::response{} };
+]])
+```
+
+- Anything not permitted is denied, so start with a `baseline` permit and add `forbid` rules. A `forbid` always wins.
+- A denial is returned to the agent as the tool result (`Denied by policy (author: no_email)`). The handler never runs and the run continues.
+- Name rules with `@id`; denials and logs report that name (otherwise `rule 3`).
+
+## Action Vocabulary
+
+All actions live in the `Tactus` namespace: `Tactus::Action::"<name>"`.
+
+| What happens | Action | Group | `context.input` |
+| --- | --- | --- | --- |
+| Agent or code calls a declared tool | the tool's name (`"send_email"`) | `"Tool"` | the tool's arguments |
+| Agent calls an MCP tool | `"<server>_<tool>"` | `"McpTool"`, `"mcp.<server>"` | the tool's arguments |
+| Agent calls its model | `"model.call"` | `"Model"` | `provider`, `model` |
+| Code uses a `Model` | `"model.predict"` | `"Model"` | `name`, `type` |
+| Code calls a sub-procedure | `"procedure.call"` | `"Procedure"` | `name` |
+| Code asks a person | `"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"`, `"human.upload"`, `"human.custom"` | `"Human"` | `message` |
+| Code reads / writes a file | `"file.read"`, `"file.write"` | `"File"` | `path` |
+| Code searches the web | `"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
+| Code calls a host function | `"host.call"` | `"Host"` | `name` |
+
+Tools declared with `use = "cli.<program>"` or `use = "plugin.<module>.<function>"` are also in the groups `"Command"` and `"PythonFunction"`. Under a policy they run **only if the operator policy permits them**.
+
+A rule over a group covers every member:
+
+```
+forbid (principal, action in Tactus::Action::"Tool", resource)
+when { context.tactus.agent == "reviewer" };
+```
+
+A rule naming a tool the procedure does not have is an error in the author policy (typos cannot silently disable a rule).
+
+## What a Rule Can Read
+
+| Expression | Meaning |
+| --- | --- |
+| `context.input.<field>` | the action's input |
+| `context.tactus.agent` | calling agent (`""` for procedure code) |
+| `context.tactus.procedure` | procedure name, without `.tac` |
+| `context.tactus.depth` | nesting depth (0 = top level) |
+| `context.system.now` | time of the request |
+| `principal` | `Tactus::Principal::"<procedure>"` (one per run) |
+| `resource` | `Tactus::Run::"<run id>"` |
+
+Tool field types:
+
+| Tool field | Policy type | Omitted value |
+| --- | --- | --- |
+| `field.string` | `String` | `""` |
+| `field.integer` | `Long` | `0` |
+| `field.number` | `decimal` (4 places) | `0.0000` |
+| `field.boolean` | `Bool` | `false` |
+| `field.array` | `Set<String>` | empty set |
+| `field.object` / untyped | `String` (JSON text) | `"null"` |
+
+- Compare decimals with methods: `context.input.amount.greaterThan(decimal("100.0"))`, not `>`.
+- A call with an argument the tool does not declare is denied.
+
+## History Rules
+
+Each action records a `request` (the decided event), then a `response` (it returned) or `error` (it failed). Denied requests stay in history; they never produce a `response`.
+
+```
+// Approval within the hour
+forbid (principal, action == Tactus::Action::"send_email", resource)
+unless temporal {
+    formerly within 1h Tactus::Action::"human.approve"::response{ output.approved: true }
+};
+
+// At most three emails per 10 minutes (the count includes the current request)
+forbid (principal, action == Tactus::Action::"send_email", resource)
+when temporal {
+    3 <= count for (t: Timepoint). where (
+        formerly within 10m (Tactus::Action::"send_email"::response{ input.to: _ } && tp(t))
+    )
+};
+```
+
+- Windows are whole seconds of wall-clock time, at most 24 hours.
+- No arithmetic inside comparisons: a rule cannot add the requested amount to a running `sum`.
+- `Human.approve` records `output.approved`; `Human.review` records `output.decision`; text typed into `Human.input` is never recorded.
+- History survives a pause. Resuming a run whose policy changed is refused unless you pass `--accept-changed-policy`.
+- Custom storage backends need `append_policy_event` and `load_policy_events`.
+
+## Operator Policy
+
+```bash
+tactus run procedure.tac --policy operator.dw
+tactus test procedure.tac --policy operator.dw
+```
+
+The first source found is used (they are not combined):
+
+| Source | How |
+| --- | --- |
+| Command line | `--policy operator.dw` |
+| Python API | `TactusRuntime(..., operator_policy_file=...)` or `operator_policy_source=...` |
+| User config | `operator_policy: <path>` in `~/.tactus/config.yml` |
+| System config | `operator_policy: <path>` in `/etc/tactus/config.yml` |
+
+- `operator_policy` in a sidecar, a project `.tactus/config.yml`, or any file that travels with a procedure is **ignored** with a warning.
+- An operator policy that cannot be read, parsed or type-checked stops the run. Tactus never falls back to running without it.
+- Rules whose scope names only tools the procedure lacks are set aside with a warning. A misspelled tool in an operator `forbid` therefore turns that rule off; prefer an **allow-list** (permit only what is approved, including `done`) for unattended runs.
+- The operator layer applies even when the procedure has no `Policy` block, and also to sub-procedures. A sub-procedure's own `Policy` must allow too; all share one history.
+- Denials name each refusing layer, operator first: `Denied by policy (operator: refund_cap; author: one_refund_per_order)`.
+
+## Policy Commands
+
+These work on a procedure file without running agents and need no API key. Each takes `--policy <file>`.
+
+```bash
+tactus policy validate procedure.tac      # syntax, actions, types; exit 1 on error (CI-friendly)
+tactus policy schema procedure.tac        # actions, groups, input/output fields rules can use
+tactus policy explain procedure.tac       # rules read back in plain English
+tactus policy replay procedure.tac        # re-decide a stored run under the current policy
+tactus policy export procedure.tac --to out/   # plain Dogwood bundle for the dogwood CLI
+```
+
+- `replay` reads the last run stored with `tactus run --storage file`; choose with `--run <id>` and `--storage <dir>`. It runs nothing and lists every decision that would change.
+- `export` writes `author.dw`, `operator.dw`, `schema.cedarschema`, `trace.log` and the expected verdicts.
+
+## Where Policy Runs
+
+- **Without Docker** (the common case), the policy runs inside the Tactus process. It governs what a procedure does through Tactus and is a guardrail against mistakes and model-written code, not containment of hostile code.
+- **With `--sandbox`**, decisions are made on the **host** through the broker. The operator file and the history never enter the container. If the broker cannot be reached, the action is denied (`Denied by policy (host: ...)`), and a run whose container cannot reach it at start does not start.
+
+## Not Covered
+
+- What an allowed tool, program or MCP server does internally; policy sees the call, not its steps.
+- Hostile code outside the container.

@@ -30,6 +30,7 @@ book:
         - chapters/06-tools-and-toolsets.qmd
         - chapters/07-files-and-data-io.qmd
         - chapters/08-sandboxing-and-security.qmd
+        - chapters/19-policy-reference.qmd
     - part: "III. Orchestration & Reliability"
       chapters:
         - chapters/09-durable-execution-patterns.qmd

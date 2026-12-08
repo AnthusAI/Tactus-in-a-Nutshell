@@ -27,6 +27,12 @@ tactus run procedure.tac --mock-all --real done
 # Sandbox controls
 tactus run procedure.tac --sandbox
 tactus run procedure.tac --no-sandbox
+
+# Operator policy (both this and the procedure's Policy block must allow an action)
+tactus run procedure.tac --policy operator.dw
+
+# Resume a paused run even though its policy changed
+tactus run procedure.tac --accept-changed-policy
 ```
 
 ## tactus validate
@@ -69,6 +75,20 @@ Run `Evaluations({ ... })` (Pydantic Evals integration):
 tactus eval procedure.tac
 tactus eval procedure.tac --runs 10
 ```
+
+## tactus policy
+
+Check, explain and replay policy without running agents (no API key needed). Each command accepts `--policy <file>`.
+
+```bash
+tactus policy validate procedure.tac
+tactus policy schema procedure.tac
+tactus policy explain procedure.tac
+tactus policy replay procedure.tac [--run <id>] [--storage <dir>]
+tactus policy export procedure.tac --to out/
+```
+
+See the Policy Reference chapter. `tactus test` also takes `--policy`.
 
 ## tactus train
 

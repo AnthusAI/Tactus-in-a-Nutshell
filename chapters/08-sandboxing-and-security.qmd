@@ -5,6 +5,26 @@ Tactus is built for running untrusted or semi-trusted agent code safely. The cor
 - Lua code runs in a restricted VM
 - the runtime can run inside a Docker sandbox
 - tools are the only way to “reach out” (filesystem, network, secrets)
+- an optional **policy** decides which actions a procedure may take (see the Policy Reference chapter)
+
+## Layers
+
+From innermost to outermost:
+
+1. **Lua sandbox**: restricted VM, always on.
+2. **Policy** (Dogwood): checked inside the runtime before every governed action, with or without Docker. Optional.
+3. **Docker sandbox**: container isolation; policy decisions move to the host broker. Optional. Most procedures run without it.
+4. **Sealed network / gateway**: container-only egress control. Optional.
+
+## The Lua Sandbox
+
+Removed from procedure code: the `python` bridge (the `python` global no longer exists), `io`, the real `os`, `load`, `loadfile`, `dofile`, `string.dump`, `package.loadlib` and every `debug` function except `getinfo`.
+
+- Python values returned to Lua become plain tables. **Lists are 1-based**: use `items[1]`, `#items` and `ipairs(items)`.
+- Runtime objects (`Log`, `Procedure`, ...) expose only allow-listed attributes. Reading another attribute, or assigning to any attribute, fails with a `Sandbox:` error.
+- Python modules a host application registers for `require` are read through the same allow-lists, so they must declare which attributes procedures can read.
+- Other Python objects are opaque: procedure code can pass them back but not read them.
+- Optional limits: `lua_sandbox: { memory_limit_mb: 256, time_budget_seconds: 30 }` in configuration.
 
 ## Sandbox Defaults
 
@@ -71,8 +91,13 @@ sandbox:
   mount_current_dir: false
 ```
 
+## Policy
+
+Add rules to forbid or condition actions (tool calls, model calls, files, web, sub-procedures, human interactions) with an inline `Policy([[...]])` block or an operator `--policy` file. See the Policy Reference chapter.
+
 ## Quick Checklist
 
 - Default to `--sandbox` for anything you wouldn’t run from a random PR
 - Use `tool` access (and per-turn `tools = {...}`) as your capability boundary
+- Add a `Policy` block (and an operator `--policy`) for anything that can send, spend or write
 - Checkpoint nondeterministic operations (`Step.checkpoint`) when durability matters

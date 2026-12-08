@@ -5,7 +5,7 @@ Tactus is built for running untrusted or semi-trusted agent code safely. The cor
 - Lua code runs in a restricted VM
 - the runtime can run inside a Docker sandbox
 - tools are the only way to “reach out” (filesystem, network, secrets)
-- an optional **policy** decides which actions a procedure may take (see [Policy Reference](19-policy-reference.qmd))
+- an optional **policy** decides which actions a procedure may take (see the Policy Reference chapter)
 
 ## Layers
 
@@ -93,7 +93,7 @@ sandbox:
 
 ## Policy
 
-Add rules to forbid or condition actions (tool calls, model calls, files, web, sub-procedures, human interactions) with an inline `Policy([[...]])` block or an operator `--policy` file. See [Policy Reference](19-policy-reference.qmd).
+Add rules to forbid or condition actions (tool calls, model calls, files, web, sub-procedures, human interactions) with an inline `Policy([[...]])` block or an operator `--policy` file. See the Policy Reference chapter.
 
 ## Quick Checklist
 

@@ -88,7 +88,7 @@ tactus policy replay procedure.tac [--run <id>] [--storage <dir>]
 tactus policy export procedure.tac --to out/
 ```
 
-See [Policy Reference](19-policy-reference.qmd). `tactus test` also takes `--policy`.
+See the Policy Reference chapter. `tactus test` also takes `--policy`.
 
 ## tactus train
 

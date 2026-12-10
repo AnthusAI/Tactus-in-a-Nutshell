@@ -5,7 +5,7 @@ A reactive agent answers events as they arrive: an email, a webhook, a clock tic
 This needs no long-running process, no durable function and no reactive event loop. Those are separate ideas, covered in Hosts and Deployment. A run that pauses for a person is durability (Durable Execution Patterns). The always-on `Procedure { mode = "reactive" }` event loop is a third, optional design (see the end of this chapter).
 
 ::: {.callout-note}
-**Preview.** Sessions are in the Tactus branch that adds `tactus run --session`, `tactus.session` and `tactus agentcore deploy --short-run-session`, and are not yet in a release. The local commands below ran against that branch with `--mock-all` and `tactus test --mock`. The AWS deployment commands were not run for this chapter.
+**Released in Tactus 0.55.0.** Sessions (`tactus run --session`, `tactus.session` and `tactus agentcore deploy --short-run-session`) ship in Tactus 0.55.0. The local commands below ran with `--mock-all` and `tactus test --mock`. The AWS deployment commands were not run for this chapter.
 :::
 
 ## Sessions
@@ -30,60 +30,7 @@ Without `--session`, `tactus run` is unchanged. Use one session name per agent; 
 
 This complete procedure handles message events, ignores redelivered ones, and raises an alarm on a tick when no message has arrived for 15 minutes. It calls no model, so it runs as shown.
 
-```lua
-local REMEMBERED_EVENT_COUNT = 200
-local SILENCE_LIMIT_SECONDS = 900
-
-local function event_was_already_handled(event_id)
-    local remembered_event_ids = State.get("remembered_event_ids") or {}
-    for _, remembered_event_id in ipairs(remembered_event_ids) do
-        if remembered_event_id == event_id then
-            return true
-        end
-    end
-    return false
-end
-
-local function remember_event_id(event_id)
-    local remembered_event_ids = State.get("remembered_event_ids") or {}
-    table.insert(remembered_event_ids, event_id)
-    while #remembered_event_ids > REMEMBERED_EVENT_COUNT do
-        table.remove(remembered_event_ids, 1)
-    end
-    State.set("remembered_event_ids", remembered_event_ids)
-end
-
-Procedure {
-    input = {
-        kind = field.string{default = "message"},
-        id = field.string{default = ""},
-        now_epoch = field.number{required = true}
-    },
-    output = {
-        action = field.string{required = true},
-        messages_handled = field.number{required = true}
-    },
-    function(input)
-        if input.kind == "tick" then
-            local last_message_epoch = State.get("last_message_epoch")
-            local alarm_raised = State.get("alarm_raised")
-            if last_message_epoch ~= nil and not alarm_raised
-                and input.now_epoch - last_message_epoch >= SILENCE_LIMIT_SECONDS then
-                State.set("alarm_raised", true)
-                return {action = "alarm", messages_handled = State.get("messages_handled") or 0}
-            end
-            return {action = "idle", messages_handled = State.get("messages_handled") or 0}
-        end
-        if event_was_already_handled(input.id) then
-            return {action = "duplicate", messages_handled = State.get("messages_handled") or 0}
-        end
-        remember_event_id(input.id)
-        State.set("last_message_epoch", input.now_epoch)
-        State.set("alarm_raised", false)
-        State.increment("messages_handled")
-        return {action = "handled", messages_handled = State.get("messages_handled")}
-    end
-}
+```lua {file="code/chapter-21/short-run-procedure.tac" show-path="true"}
 ```
 
 Save it as `desk_counter.tac`. A version with an agent, a refund tool and a policy is `examples/87-short-run-support-agent.tac` in the Tactus repository.

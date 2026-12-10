@@ -3,7 +3,7 @@
 The same `.tac` file runs unchanged locally, on plain AWS Lambda, on an AWS Lambda durable function, or on Amazon Bedrock AgentCore Runtime. There is no Lambda primitive, no AgentCore primitive and no AWS import in a procedure. Only the **host adapter** differs. Tactus itself is not tied to AWS: every adapter is an optional extra, and base Tactus never imports one. Most procedures run with no Docker at all.
 
 ::: {.callout-note}
-**Preview.** The Lambda, session and AgentCore hosts are in open pull requests against `AnthusAI/Tactus` and are not yet in a release: durable Lambda (PR 145), reactive procedures (PR 144, with the Lambda reactive adapter in PR 146), AgentCore (draft PR 148) and short-run sessions. Names and options below are from those branches and may change before release. The AWS behavior listed as verified was run once on real AWS in us-east-2 in December 2026.
+**Released in Tactus 0.55.0.** The durable Lambda, reactive, short-run session and AgentCore hosts ship in Tactus 0.55.0 as the optional extras `tactus[aws-durable]` and `tactus[agentcore]`. The AWS behavior listed as verified was run on real AWS in us-east-2 in December 2026.
 :::
 
 ## Three Separate Questions
@@ -104,22 +104,7 @@ pip install "tactus[aws-durable]"
 
 Most reactive agents should be built from short runs instead (Reactive Agents from Short Runs). A reactive procedure is the optional always-on design: one process that stays running, waits for events, runs the matching rule and goes back to waiting. Choose it when you run and watch the process yourself, or want rules that can be inspected, dry-run and tested without a model.
 
-```lua
-Inbox { sources = {"email"}, dedupe_by = "id", when_nothing_matches = "archive", conflict = "all" }
-Outbox { channels = { email = {pace = "1m"} } }
-
-On.event "refund_request" {
-    source = "email",
-    when = contains_any_ignoring_case("subject", {"refund"}),
-    handle = function(event)
-        Outbox.send {channel = "email", id = "reply-" .. event.id, to = event.from, body = "Refund started."}
-    end
-}
-
-On.timer "digest" { every = "1d", at = "08:00", timezone = "America/Los_Angeles", handle = function(timer) end }
-On.silence "feed_quiet" { source = "heartbeat", after = "15m", handle = function(silence) end }
-
-Procedure { mode = "reactive" }
+```lua {file="code/chapter-20/reactive-procedure-sketch.tac" show-path="true"}
 ```
 
 | Piece | Notes |

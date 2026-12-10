@@ -25,7 +25,8 @@ Keep this book on your desk (or in a browser tab) when you're writing Tactus cod
 - **Durable Execution Patterns** — checkpointing, retries, idempotency, stop requests
 - **State and Stages** — durable variables + observability
 - **Human-in-the-Loop** — approvals, input, review, escalation
-- **Hosts and Deployment** — local, durable Lambda and AgentCore hosts, reactive procedures, `tactus agentcore`
+- **Hosts and Deployment** — hosts, durability and reactive agents as separate ideas; local, Lambda, durable Lambda and AgentCore; the always-on reactive procedure; `tactus agentcore`
+- **Reactive Agents from Short Runs** — sessions, `tactus run --session`, `ShortRunHost`, the Lambda handler, `--short-run-session`
 
 **Part IV: Testing & Operations**
 

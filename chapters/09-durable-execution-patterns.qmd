@@ -66,6 +66,12 @@ If a line of code might run again after a resume, it must be safe to run twice.
 - Cache results with `Step.checkpoint(...)`.
 - Write outputs in a “commit” step after validation/review.
 
+## Durability Is About One Run
+
+Durability means a single run can pause (`Human.*`, `Procedure.defer`, `Procedure.await_children`) and continue later without redoing finished steps. It is separate from whether an agent reacts to events over time. A reactive agent is built from short runs (Reactive Agents from Short Runs) and needs no durable function.
+
+In a session (`tactus run --session NAME`), each run starts with fresh checkpoints, so a finished run is never replayed by the next one. A run that paused keeps its checkpoints and is resumed instead. A run that failed leaves none.
+
 ## Same Procedure, Any Host
 
 The idempotency rule is what lets one `.tac` file run locally, on a durable Lambda function or on AgentCore: each host replays saved steps, so code between steps must be safe to run twice. See Hosts and Deployment.

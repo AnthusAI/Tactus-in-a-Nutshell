@@ -35,9 +35,25 @@ tactus run procedure.tac --policy operator.dw
 tactus run procedure.tac --accept-changed-policy
 ```
 
+## tactus run --session
+
+Run one short run of a named session (see Reactive Agents from Short Runs; `desk_counter.tac` is the procedure defined there):
+
+```bash
+tactus run desk_counter.tac --session support-desk --no-sandbox --param kind=tick --param now_epoch=1700000000
+tactus run desk_counter.tac --session support-desk --no-sandbox --session-history-limit 50 --param kind=tick --param now_epoch=1700000300
+```
+
+| Option | Help text |
+| --- | --- |
+| `--session TEXT` | Run as one short run of a named session. Runs with the same session name share State and each agent's saved conversation history, kept in file storage, and each run starts with fresh checkpoints unless the previous run paused. |
+| `--session-history-limit INTEGER` | With --session: the most recent messages saved per agent between runs. Default 100. |
+
+Wrap each invocation of a session in a lock such as `flock` so events run one at a time. Policy history is saved with the session as well.
+
 ## tactus run --reactive
 
-Reactive procedures (`Procedure { mode = "reactive" }`):
+The always-on option, a reactive procedure (`Procedure { mode = "reactive" }`):
 
 ```bash
 tactus run support.tac --reactive --name support-desk
@@ -59,6 +75,12 @@ tactus agentcore deploy app.zip --procedure procs/procedure.tac --runtime-role A
 tactus agentcore invoke '{"input": {}}' --session SESSION_ID
 tactus agentcore destroy
 ```
+
+`tactus agentcore deploy` has one option for short-run sessions:
+
+| Option | Help text |
+| --- | --- |
+| `--short-run-session` | Treat each invocation of a runtime session as one short run of a reactive agent. The session keeps its State, conversation history and policy history between invocations. |
 
 See Hosts and Deployment for options and outcomes.
 

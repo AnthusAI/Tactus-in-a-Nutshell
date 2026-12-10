@@ -1,10 +1,44 @@
 # Hosts and Deployment
 
-The same `.tac` file runs unchanged locally, on an AWS Lambda durable function, or on Amazon Bedrock AgentCore Runtime. There is no Lambda primitive, no AgentCore primitive and no AWS import in a procedure. Only the **host adapter** differs. Tactus itself is not tied to AWS: every adapter is an optional extra, and base Tactus never imports one. Most procedures run with no Docker at all.
+The same `.tac` file runs unchanged locally, on plain AWS Lambda, on an AWS Lambda durable function, or on Amazon Bedrock AgentCore Runtime. There is no Lambda primitive, no AgentCore primitive and no AWS import in a procedure. Only the **host adapter** differs. Tactus itself is not tied to AWS: every adapter is an optional extra, and base Tactus never imports one. Most procedures run with no Docker at all.
 
 ::: {.callout-note}
-**Preview.** The Lambda, reactive and AgentCore hosts are in open pull requests against `AnthusAI/Tactus` and are not yet in a release: durable Lambda (PR 145), reactive procedures (PR 144, with the Lambda reactive adapter in PR 146) and AgentCore (draft PR 148). Names and options below are from those branches and may change before release. The AWS behavior listed as verified was run once on real AWS in us-east-2 in December 2026.
+**Preview.** The Lambda, session and AgentCore hosts are in open pull requests against `AnthusAI/Tactus` and are not yet in a release: durable Lambda (PR 145), reactive procedures (PR 144, with the Lambda reactive adapter in PR 146), AgentCore (draft PR 148) and short-run sessions. Names and options below are from those branches and may change before release. The AWS behavior listed as verified was run once on real AWS in us-east-2 in December 2026.
 :::
+
+## Three Separate Questions
+
+| Question | Name | Answer |
+| --- | --- | --- |
+| Where does the procedure run? | **Host** | Local, plain Lambda, Lambda durable function, or AgentCore |
+| Does one run need to pause and resume (an approval, a date, child runs)? | **Durability** | `Human.*`, `Procedure.defer`, `Procedure.await_children`; see Durable Execution Patterns |
+| Does the agent react to events over time? | **Reactive agent** | Built from short runs, one run per event with a saved session; see Reactive Agents from Short Runs |
+
+None of the three changes the procedure's code. A reactive agent does not need a durable function, and a durable run does not need to be reactive.
+
+## Which Host
+
+| | Local | Plain Lambda | Lambda durable function | AgentCore Runtime |
+| --- | --- | --- | --- | --- |
+| Run length | Unlimited | 15 minutes | Pauses for days | Up to 8 hours per session |
+| Billed while waiting on a model | Your machine | Yes, for the duration | Yes, while running | No CPU billing while the agent waits |
+| A run that waits days for a person | Keep the process or rerun it | Not supported | Native: pauses, costs nothing | Tactus checkpoints plus a scheduler resume it |
+| Memory between runs | File storage | DynamoDB table | The service's saved steps | AgentCore Memory |
+| Native triggers | Cron, scripts | SQS, S3, DynamoDB, API Gateway | The same, through an alias | HTTP invocation, EventBridge Scheduler |
+| Built in | Nothing | Nothing | Replay of finished steps | Memory, Gateway with policy, identity |
+| Cold start | None | Very short | Very short | Seconds, one sandbox per session |
+
+- **AgentCore is the default AWS host for agent procedures.** Agents spend most of their time waiting on a model or tool, and AgentCore does not bill CPU during that wait. Sessions run up to eight hours, and Memory, a Gateway with policy, and identity come with the service.
+- **Lambda durable functions are for workflows with long pauses.** A step stops partway through, keeps its local context, and continues days later with no compute billed.
+- **Plain Lambda is for lightweight event handlers.** An event from SQS, S3 or DynamoDB and a run of seconds: native triggers and very short cold starts.
+- **Local** is for development, tests, one-shot jobs and most production runs.
+
+### A Decision Path
+
+1. Does anything react to events over time? If not, it is a plain procedure: run it with `tactus run` or invoke it on a host.
+2. If so, build it from short runs with a session. Choose an always-on reactive procedure only if you run and watch the process and want inspectable rules.
+3. Pick the host. On AWS start with AgentCore; use plain Lambda for a quick handler on native triggers.
+4. Does one step need to pause for days? Use `Human.*`, `Procedure.defer` or `Procedure.await_children`, and on AWS a durable function or AgentCore's resume.
 
 ## Host Differences
 
@@ -46,6 +80,10 @@ AgentCore Policy is a separate control that decides only at an **AgentCore Gatew
 
 Both can apply to one run: put tools behind a Gateway and give the procedure the Gateway as an MCP server. Tactus policy still decides first. Tactus policy is a guardrail on actions that pass through Tactus, not an OS firewall; on AgentCore the hard boundary is the network mode and the execution role's IAM permissions.
 
+## Plain Lambda
+
+A plain function with `tactus.session.lambda_handler.handler`, a DynamoDB table and an SQS FIFO queue handles one event per invocation as a short run. Its environment variables and message shape are in Reactive Agents from Short Runs.
+
 ## Durable Lambda
 
 ```bash
@@ -60,9 +98,9 @@ pip install "tactus[aws-durable]"
 - Keep each step result under 1 MB: return summaries and references, not transcripts.
 - A reference CDK stack lives in `AnthusAI/Tactus-examples` under `deploy/aws-cdk/`. It ran on real AWS; multi-day executions have not.
 
-## Reactive Procedures
+## Reactive Procedures (Always-On Option)
 
-A reactive procedure stays running, waits for events, runs the matching rule and goes back to waiting.
+Most reactive agents should be built from short runs instead (Reactive Agents from Short Runs). A reactive procedure is the optional always-on design: one process that stays running, waits for events, runs the matching rule and goes back to waiting. Choose it when you run and watch the process yourself, or want rules that can be inspected, dry-run and tested without a model.
 
 ```lua
 Inbox { sources = {"email"}, dedupe_by = "id", when_nothing_matches = "archive", conflict = "all" }
@@ -104,14 +142,14 @@ On Lambda the same file runs with events in a DynamoDB inbox fed by a forwarder;
 pip install "tactus[agentcore]"
 ```
 
-Each runtime session is one run. Saved steps and policy history live in AgentCore Memory as immutable events. The deployment is a direct-code zip, with no container.
+Each runtime session is one run, or with `--short-run-session` one agent that handles each invocation as a short run (see Reactive Agents from Short Runs). Saved steps and policy history live in AgentCore Memory as immutable events. The deployment is a direct-code zip, with no container.
 
 ### `tactus agentcore`
 
 | Command | Key options | Effect |
 | --- | --- | --- |
 | `package FILES...` | `-o/--output` (default `tactus-agentcore.zip`), `--arch arm64\|x86_64`, `--python 3.12`, `--tactus REQUIREMENT` | Builds a wheels-only zip with the procedures under `procs/` and a `main.py`. About 90 to 100 MB. |
-| `deploy ZIP` | `--procedure procs/a.tac`, `--runtime-role ARN`, `--bucket`, `--region`, `--arch`, `--scheduler-role ARN`, `--env NAME` (repeatable), `--record PATH` | Uploads, creates Memory and the runtime, waits (about four minutes), writes `agentcore-deployment.json`. A failed deploy cleans up. |
+| `deploy ZIP` | `--procedure procs/a.tac`, `--runtime-role ARN`, `--bucket`, `--region`, `--arch`, `--scheduler-role ARN`, `--env NAME` (repeatable), `--short-run-session`, `--record PATH` | Uploads, creates Memory and the runtime, waits (about four minutes), writes `agentcore-deployment.json`. A failed deploy cleans up. |
 | `invoke [PAYLOAD]` | `--session ID`, `--record PATH` | Sends a JSON payload and prints the outcome. New session id unless `--session`. |
 | `destroy` | `--record PATH` | Deletes the runtime, memory and code. Safe to run twice. |
 
@@ -164,11 +202,3 @@ With `TACTUS_AGENTCORE_RUNTIME_ARN` and `TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN` se
 | Resume schedule | At least about a minute ahead; fires within about 15 s |
 
 Not yet verified: sessions busy more than 15 minutes (`/ping`), AgentCore Policy decision logs, the IAM agent identity preview.
-
-## Choosing a Host
-
-- **Local**: development, tests, one-shot jobs, most production runs. No cloud needed.
-- **Durable Lambda**: short or CPU-bound steps, the service owns durability, tools already run as Lambda.
-- **AgentCore**: runs that mostly wait on models and tools, a per-session microVM, a Gateway with AgentCore Policy in front of tools, Memory and identity from one service.
-
-A run that waits a day for a person costs close to nothing on either AWS host.

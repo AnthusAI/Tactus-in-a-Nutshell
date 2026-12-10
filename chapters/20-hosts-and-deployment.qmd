@@ -1,0 +1,174 @@
+# Hosts and Deployment
+
+The same `.tac` file runs unchanged locally, on an AWS Lambda durable function, or on Amazon Bedrock AgentCore Runtime. There is no Lambda primitive, no AgentCore primitive and no AWS import in a procedure. Only the **host adapter** differs. Tactus itself is not tied to AWS: every adapter is an optional extra, and base Tactus never imports one. Most procedures run with no Docker at all.
+
+::: {.callout-note}
+**Preview.** The Lambda, reactive and AgentCore hosts are in open pull requests against `AnthusAI/Tactus` and are not yet in a release: durable Lambda (PR 145), reactive procedures (PR 144, with the Lambda reactive adapter in PR 146) and AgentCore (draft PR 148). Names and options below are from those branches and may change before release. The AWS behavior listed as verified was run once on real AWS in us-east-2 in December 2026.
+:::
+
+## Host Differences
+
+| | Local (`tactus run`) | Durable Lambda | AgentCore Runtime |
+| --- | --- | --- | --- |
+| Extra | none | `tactus[aws-durable]` | `tactus[agentcore]` |
+| Saved steps | Storage backend (memory or file) | Lambda durable execution service | AgentCore Memory events |
+| `Human.*` | Terminal, IDE or channel | Durable callback, no compute while waiting | Run returns `WAITING_FOR_HUMAN`; invoke the session again with the answer |
+| `Human.*` timeout | Handler decides | Callback timeout | Scheduler schedule resumes the session with the default |
+| `Procedure.defer` | Process waits or exits | Durable wait | Returns `WAITING_FOR_TIME`; a Scheduler schedule resumes it |
+| `Procedure.await_children` | Host callback you supply | Durable invokes of other functions | Other runtime sessions that report back |
+| Start a run | CLI | `lambda invoke` on an alias | `InvokeAgentRuntime` / `tactus agentcore invoke` |
+| Continue a waiting run | You rerun it | Service replays it | Invoke the same session id with `resume` |
+| Policy history across pauses | Storage backend | Saved with each step | One Memory event per policy event |
+| Limits | None of its own | 30,000 operations, 100 MB, 1 MB per step | 100 KB per Memory event (chunked), 100 MB per invocation |
+| Isolation | Your machine | One function instance | One microVM per session |
+| Waiting costs | Your machine | No compute billed | No compute billed once idle |
+
+Not the same, and the difference is in the host:
+
+- AgentCore has no durable execution service under it. Tactus replays its own saved steps from Memory. A host lost mid-step repeats that step.
+- A waiting AgentCore run holds no connection. Each invocation returns an outcome; the caller, a schedule or another run invokes the session again.
+- Lambda does not roll a run over when it reaches an AWS limit. It fails and names the limit.
+
+## Policy on Every Host
+
+Dogwood policy (the author's `Policy([[...]])` block and the operator `--policy` file) is checked **inside the Tactus runtime** on every host, before the action happens. Both layers must allow. History survives pauses; a changed policy fails the resume closed unless `accept_changed_policy` is set.
+
+AgentCore Policy is a separate control that decides only at an **AgentCore Gateway**. It has no decision API, so Tactus cannot ask it about actions that do not pass through a Gateway.
+
+| Control | Tactus policy | AgentCore Policy | AgentCore network mode |
+| --- | --- | --- | --- |
+| Agent or MCP tool call | Yes | Only through a Gateway | No |
+| Model call, sub-procedure, question to a person | Yes | No | No |
+| `File.*` / `tactus.io` | Yes | No | No |
+| History rules across pauses | Whole run | One policy session, 24 h at most | No |
+| Host can reach the network | No | No | Yes |
+| Code that bypasses Tactus (raw sockets) | Not blocked | Not blocked | Network only |
+
+Both can apply to one run: put tools behind a Gateway and give the procedure the Gateway as an MCP server. Tactus policy still decides first. Tactus policy is a guardrail on actions that pass through Tactus, not an OS firewall; on AgentCore the hard boundary is the network mode and the execution role's IAM permissions.
+
+## Durable Lambda
+
+```bash
+pip install "tactus[aws-durable]"
+```
+
+- Entry point: `tactus.adapters.aws_durable.lambda_handler.handler`. Set `TACTUS_PROCEDURE_PATH` to the `.tac` file (relative paths resolve against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input.
+- `TACTUS_APPROVAL_HANDLER=package.module:callable` sends each approval notice (it carries the `callback_id`) to your channel.
+- Invoke by version or alias (`<function>:live`), not the bare name. Listing executions takes the bare name.
+- Complete an approval with `send_durable_execution_callback_success` or an HTTP endpoint. The answer is the value itself, or `{"value": ...}`; for approvals `{"approved": true}` works. No answer before `timeout` resumes with `default`.
+- `Procedure.defer` needs a stable `key` and timezone-aware `resume_at`; a changed one on replay fails closed.
+- Keep each step result under 1 MB: return summaries and references, not transcripts.
+- A reference CDK stack lives in `AnthusAI/Tactus-examples` under `deploy/aws-cdk/`. It ran on real AWS; multi-day executions have not.
+
+## Reactive Procedures
+
+A reactive procedure stays running, waits for events, runs the matching rule and goes back to waiting.
+
+```lua
+Inbox { sources = {"email"}, dedupe_by = "id", when_nothing_matches = "archive", conflict = "all" }
+Outbox { channels = { email = {pace = "1m"} } }
+
+On.event "refund_request" {
+    source = "email",
+    when = contains_any_ignoring_case("subject", {"refund"}),
+    handle = function(event)
+        Outbox.send {channel = "email", id = "reply-" .. event.id, to = event.from, body = "Refund started."}
+    end
+}
+
+On.timer "digest" { every = "1d", at = "08:00", timezone = "America/Los_Angeles", handle = function(timer) end }
+On.silence "feed_quiet" { source = "heartbeat", after = "15m", handle = function(silence) end }
+
+Procedure { mode = "reactive" }
+```
+
+| Piece | Notes |
+| --- | --- |
+| `Inbox` | `sources`, `dedupe_by`, `when_nothing_matches` (`archive`/`drop`), `conflict` (`all`/`first`). One per procedure. |
+| `On.event` | Rules run in declaration order; handler returns `Stop` to end handling. `when` takes matchers or a pure function. |
+| Matchers | `equals`, `equals_ignoring_case`, `starts_with_ignoring_case`, `ends_with_ignoring_case`, `contains_any_ignoring_case`, `contains_all_ignoring_case`; combine with `all_of`, `any_of`, `never`. A raw Lua `==` in `when` fails at load. |
+| `On.timer` | `every`, optional `at` (`HH:MM`, needs a whole number of days) and `timezone`. Missed slots fire once, late. |
+| `On.silence` | Fires once when `source` is quiet for `after`. |
+| `Outbox.send` | Queues; `id` makes it idempotent; `pace` spaces sends per channel. Policy is checked again at dispatch. |
+| `Inbox.archived{since=,source=}` | Read unmatched events. |
+
+Handling is serial. A failing handler is counted and the next event runs. Per-handler checkpoints and tool history are cleared after each event; `State` is yours.
+
+Policy actions: `event.receive` (recorded, never refused), `timer.fire` (a denial skips the handler), `outbox.send` (a denial archives the message and raises an `outbox` / `send_denied` event).
+
+On Lambda the same file runs with events in a DynamoDB inbox fed by a forwarder; deduplication memory is time-bound (30 days by default) instead of the last 10,000 values. Reactive runs are in-process locally; Docker is not used.
+
+## AgentCore Runtime
+
+```bash
+pip install "tactus[agentcore]"
+```
+
+Each runtime session is one run. Saved steps and policy history live in AgentCore Memory as immutable events. The deployment is a direct-code zip, with no container.
+
+### `tactus agentcore`
+
+| Command | Key options | Effect |
+| --- | --- | --- |
+| `package FILES...` | `-o/--output` (default `tactus-agentcore.zip`), `--arch arm64\|x86_64`, `--python 3.12`, `--tactus REQUIREMENT` | Builds a wheels-only zip with the procedures under `procs/` and a `main.py`. About 90 to 100 MB. |
+| `deploy ZIP` | `--procedure procs/a.tac`, `--runtime-role ARN`, `--bucket`, `--region`, `--arch`, `--scheduler-role ARN`, `--env NAME` (repeatable), `--record PATH` | Uploads, creates Memory and the runtime, waits (about four minutes), writes `agentcore-deployment.json`. A failed deploy cleans up. |
+| `invoke [PAYLOAD]` | `--session ID`, `--record PATH` | Sends a JSON payload and prints the outcome. New session id unless `--session`. |
+| `destroy` | `--record PATH` | Deletes the runtime, memory and code. Safe to run twice. |
+
+```bash
+tactus agentcore package examples/85-durable-long-running.tac --arch arm64 -o app.zip
+tactus agentcore deploy app.zip --procedure procs/85-durable-long-running.tac \
+  --runtime-role arn:aws:iam::123456789012:role/tactus-agentcore-runtime-execution \
+  --scheduler-role arn:aws:iam::123456789012:role/tactus-agentcore-scheduler \
+  --bucket my-code-bucket --region us-east-2 --env OPENAI_API_KEY
+tactus agentcore invoke '{"input": {"topic": "the 2.0 release"}}'
+tactus agentcore destroy
+```
+
+`--env NAME` copies a variable into the runtime; its value is never printed or recorded. The code directory is read-only, so write under `/tmp`. Least-privilege IAM policies (deployer, runtime execution, scheduler) are in `docs/agentcore-iam/` in the Tactus repo.
+
+### Payload and outcomes
+
+```json
+{"input": {}, "resume": [], "parent": {"runtime_arn": "...", "session_id": "...", "child_id": "..."}}
+```
+
+`parent` is set by a parent run; you do not write it. The session id is the run: use a new UUID (33+ characters) for a new run and the same id to continue one.
+
+| `status` | Fields | Meaning |
+| --- | --- | --- |
+| `COMPLETED` | `result` | Done. |
+| `FAILED` | `error` | The procedure raised (still HTTP 200). |
+| `WAITING_FOR_HUMAN` | `request` | `Human.*` waiting; has `request_id`, `request_type`, `message`, `options`, `timeout_seconds`, `expires_at`. |
+| `WAITING_FOR_TIME` | `resume_at`, `continuation_key`, `reason` | `Procedure.defer` waiting. |
+| `WAITING_FOR_CHILDREN` | `children` | `Procedure.await_children` waiting. |
+
+Continue with a `resume` list:
+
+| Event | Fields |
+| --- | --- |
+| `{"kind": "human_response"}` | `request_id`, `value` |
+| `{"kind": "child_result"}` | `id`, `status` (`succeeded`/`failed`), `result` or `error` |
+| `"resume": []` | Replay with no new information (a timer came due). |
+
+With `TACTUS_AGENTCORE_RUNTIME_ARN` and `TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN` set (deploy does this), a `WAITING_FOR_TIME` run, or `WAITING_FOR_HUMAN` with a timeout, creates a one-time EventBridge Scheduler schedule that resumes it and deletes itself. Children are other sessions (`runtime_arn` optional); at most 20 per wait, nested 3 deep.
+
+### Limits
+
+| Limit | Value |
+| --- | --- |
+| One Memory JSON event | 102,400 bytes (snapshots are chunked) |
+| Memory event lifetime | 7 to 365 days, set at creation; a longer wait loses saved steps |
+| Invocation payload | 100 MB |
+| Session id | At least 33 characters |
+| Resume schedule | At least about a minute ahead; fires within about 15 s |
+
+Not yet verified: sessions busy more than 15 minutes (`/ping`), AgentCore Policy decision logs, the IAM agent identity preview.
+
+## Choosing a Host
+
+- **Local**: development, tests, one-shot jobs, most production runs. No cloud needed.
+- **Durable Lambda**: short or CPU-bound steps, the service owns durability, tools already run as Lambda.
+- **AgentCore**: runs that mostly wait on models and tools, a per-session microVM, a Gateway with AgentCore Policy in front of tools, Memory and identity from one service.
+
+A run that waits a day for a person costs close to nothing on either AWS host.

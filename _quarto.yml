@@ -36,6 +36,7 @@ book:
         - chapters/09-durable-execution-patterns.qmd
         - chapters/10-state-and-stages.qmd
         - chapters/11-human-in-the-loop.qmd
+        - chapters/20-hosts-and-deployment.qmd
     - part: "IV. Testing & Operations"
       chapters:
         - chapters/12-bdd-step-reference.qmd

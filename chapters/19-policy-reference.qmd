@@ -147,6 +147,8 @@ tactus policy export procedure.tac --to out/   # plain Dogwood bundle for the do
 - **Without Docker** (the common case), the policy runs inside the Tactus process. It governs what a procedure does through Tactus and is a guardrail against mistakes and model-written code, not containment of hostile code.
 - **With `--sandbox`**, decisions are made on the **host** through the broker. The operator file and the history never enter the container. If the broker cannot be reached, the action is denied (`Denied by policy (host: ...)`), and a run whose container cannot reach it at start does not start.
 
+- **On AWS hosts** (durable Lambda, AgentCore), the same in-runtime check applies and history is saved across pauses. AgentCore Policy decides only at a Gateway and does not replace it; both must allow. See Hosts and Deployment.
+
 ## Not Covered
 
 - What an allowed tool, program or MCP server does internally; policy sees the call, not its steps.

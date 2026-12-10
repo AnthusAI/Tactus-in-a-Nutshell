@@ -65,3 +65,7 @@ If a line of code might run again after a resume, it must be safe to run twice.
 - Put nondeterminism behind tools.
 - Cache results with `Step.checkpoint(...)`.
 - Write outputs in a “commit” step after validation/review.
+
+## Same Procedure, Any Host
+
+The idempotency rule is what lets one `.tac` file run locally, on a durable Lambda function or on AgentCore: each host replays saved steps, so code between steps must be safe to run twice. See Hosts and Deployment.

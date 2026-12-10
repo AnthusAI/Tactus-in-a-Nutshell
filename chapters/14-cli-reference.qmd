@@ -35,6 +35,33 @@ tactus run procedure.tac --policy operator.dw
 tactus run procedure.tac --accept-changed-policy
 ```
 
+## tactus run --reactive
+
+Reactive procedures (`Procedure { mode = "reactive" }`):
+
+```bash
+tactus run support.tac --reactive --name support-desk
+tactus send support-desk '{"source": "email", "id": "m-1", "subject": "Refund"}'
+cat events.jsonl | tactus run support.tac --reactive --events -
+tactus inbox show support.tac
+tactus inbox test support.tac --event event.json
+```
+
+`--name` listens on `~/.tactus/run/NAME.sock` and keeps file storage across restarts. `--outbound-file PATH` appends dispatched messages as JSON lines.
+
+## tactus agentcore
+
+Run a procedure on AgentCore Runtime (needs `tactus[agentcore]`):
+
+```bash
+tactus agentcore package procedure.tac --arch arm64 -o app.zip
+tactus agentcore deploy app.zip --procedure procs/procedure.tac --runtime-role ARN --bucket B --region R
+tactus agentcore invoke '{"input": {}}' --session SESSION_ID
+tactus agentcore destroy
+```
+
+See Hosts and Deployment for options and outcomes.
+
 ## tactus validate
 
 Validate a `.tac` or `.lua` file:

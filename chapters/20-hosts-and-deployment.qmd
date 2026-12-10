@@ -149,9 +149,9 @@ Each runtime session is one run, or with `--short-run-session` one agent that ha
 | Command | Key options | Effect |
 | --- | --- | --- |
 | `package FILES...` | `-o/--output` (default `tactus-agentcore.zip`), `--arch arm64\|x86_64`, `--python 3.12`, `--tactus REQUIREMENT` | Builds a wheels-only zip with the procedures under `procs/` and a `main.py`. About 90 to 100 MB. |
-| `deploy ZIP` | `--procedure procs/a.tac`, `--runtime-role ARN`, `--bucket`, `--region`, `--arch`, `--scheduler-role ARN`, `--env NAME` (repeatable), `--short-run-session`, `--record PATH` | Uploads, creates Memory and the runtime, waits (about four minutes), writes `agentcore-deployment.json`. A failed deploy cleans up. |
+| `deploy ZIP` | `--procedure procs/a.tac`, `--runtime-role ARN`, `--bucket`, `--region`, `--arch`, `--scheduler-role ARN`, `--env NAME` (repeatable), `--short-run-session`, `--record PATH` | Uploads, creates Memory and the runtime, waits (four to nine minutes, 8.5 in the last measured deployment), writes `agentcore-deployment.json`. Resources are named `tactus_agentcore_...` and tagged `purpose=tactus-agentcore`; the names cannot be changed. A failed deploy cleans up. |
 | `invoke [PAYLOAD]` | `--session ID`, `--record PATH` | Sends a JSON payload and prints the outcome. New session id unless `--session`. |
-| `destroy` | `--record PATH` | Deletes the runtime, memory and code. Safe to run twice. |
+| `destroy` | `--record PATH` | Deletes the runtime, memory and code. Safe to run twice; the second run reports that there is nothing to delete. |
 
 ```bash
 tactus agentcore package examples/85-durable-long-running.tac --arch arm64 -o app.zip

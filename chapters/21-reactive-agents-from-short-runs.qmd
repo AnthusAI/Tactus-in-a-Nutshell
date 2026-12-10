@@ -179,7 +179,7 @@ tactus agentcore invoke '{"input": {"kind": "message", "id": "m-1", "now_epoch":
 | `--short-run-session` | Sets `TACTUS_SHORT_RUN_SESSION=true` in the runtime environment. |
 | `TACTUS_SAVED_HISTORY_MESSAGE_LIMIT` | Saved messages per agent. Default 100. |
 
-The runtime session id is the agent's identity. It must be at least 33 characters, so use a long, stable id per agent. Ticks come from an EventBridge schedule that invokes the same session. If the procedure uses a model, add `--env OPENAI_API_KEY` to `deploy`.
+The runtime session id is the agent's identity. It must be at least 33 characters, so use a long, stable id per agent. A tick is an invocation of the same session with `{"input": {"kind": "tick"}}`. The runtime stamps the current time in seconds into the input named by `TACTUS_CLOCK_INPUT_NAME` (default `now_epoch`) when the invocation omits it, so `tactus agentcore invoke '{"input": {"kind": "tick"}}' --session SESSION_ID` is a complete tick. In Memory the session is stored as `<procedure file name without .tac>-<runtime session id>`. A recurring schedule that makes the same invocation has not yet been run on real AWS. If the procedure uses a model, add `--env OPENAI_API_KEY` to `deploy`.
 
 ### Plain Lambda
 
@@ -198,6 +198,8 @@ Each SQS message body, or a direct invocation, has this shape. Send it with `Mes
 ```
 
 Use an SQS FIFO queue as the event source with batch size 1 to 10 and report batch item failures on. FIFO never delivers a second message of a group while one is in flight. When a message fails or does not complete, the response lists it and every later message in the batch under `batchItemFailures`, so SQS redelivers them in order and, after the retry limit, moves them to the dead-letter queue. Direct invocation returns the outcome document. A tick is a message with `"input": {"kind": "tick"}` that EventBridge Scheduler puts on the same queue and group.
+
+The `TactusShortRunDesk` CDK stack in `deploy/aws-cdk/` of Tactus-examples builds this setup and runs the `08-reactive-agents` example. Its queue has content-based deduplication on, because EventBridge Scheduler cannot set a deduplication id, so each tick body carries `aws.scheduler.scheduled-time` to stay unique and not be dropped. The visibility timeout is 6 minutes, so a bad message reaches the dead-letter queue about 18 minutes after it arrives, and it blocks that session until then. The function reads the model key from Secrets Manager at cold start (`TACTUS_MODEL_KEY_SECRET_ID`, from the `openai_secret_id` context option), never from the function environment or the template. You need Docker running, a recent CDK CLI (`npx aws-cdk@2`), `cdk bootstrap`, and about ten minutes for the first deploy. Pin Tactus to a commit SHA when you install from a branch, because Docker caches the pip layer, and run one `cdk deploy` per account at a time on one machine. Every stack accepts the context options `stack_name_suffix`, `bootstrap_qualifier`, `stacks` and `operator_policy_file` (the last needs the Lambda handlers to read `TACTUS_OPERATOR_POLICY_PATH`, Tactus PR 152). Before `cdk destroy` on a durable stack, stop running executions with `aws lambda stop-durable-execution`, or the stack ends in `DELETE_FAILED`.
 
 ## Failure Modes
 

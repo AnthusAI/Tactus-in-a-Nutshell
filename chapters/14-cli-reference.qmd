@@ -99,7 +99,7 @@ tactus models evaluate file.tac --model imdb_nb --candidate nb-tfidf
 ```bash
 tactus trace-list
 tactus trace-show <run-id>
-tactus trace-show <run-id> --checkpoint 12
+tactus trace-show <run-id> --position 12
 tactus trace-export <run-id> trace.json
 ```
 

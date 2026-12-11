@@ -12,6 +12,25 @@ Then the search tool should be called exactly 2 times
 Then the search tool should be called with query=test
 ```
 
+## Decision Steps
+
+```gherkin
+Given the decision "reply_check" answers "safe_to_send" with 0.6
+Then the decision "reply_check" should be asked exactly 1 time
+Then the decision "reply_check" should not be asked
+Then the answer "safe_to_send" of decision "reply_check" should be "unsure"
+Then the answer "safe_to_send" of decision "reply_check" should be 0.6
+```
+
+| Step | Meaning |
+| --- | --- |
+| `Given the decision "D" answers "Q" with V` | this scenario's answer for one question, over the mock's |
+| `Then the decision "D" should be asked exactly N times` | how many calls were made |
+| `Then the decision "D" should not be asked` | no call was made |
+| `Then the answer "Q" of decision "D" should be V` | with a string: the verdict, choice or level; with a number: the probability or score |
+
+`V` in the `Given` step is a mock short form: a probability for `yes_no`, an option name for `choice`, a level name or a number for `score`. See Decisions Reference.
+
 ## Lifecycle Steps
 
 ```gherkin

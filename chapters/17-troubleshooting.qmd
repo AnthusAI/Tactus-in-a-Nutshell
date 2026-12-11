@@ -60,6 +60,46 @@ worker = Agent { model = "openai/gpt-4o-mini", tools = {done} }
 worker = Agent { model = "openai/gpt-4o-mini", tools = {search, done} }
 ```
 
+## Decisions
+
+### "Decision 'name' has no mock"
+
+`tactus test --mock` never contacts a provider. Add the decision to `Mocks`, or give its answers in the scenario:
+
+```lua
+Mocks {
+  triage = { returns = { wants_refund = 0.93, queue = "billing", urgency = "high" } }
+}
+```
+
+```gherkin
+Given the decision "triage" answers "wants_refund" with 0.93
+```
+
+A mock must answer every question the call asks, and only those.
+
+### "needs TYPESAFE_API_KEY" (or `OPENAI_API_KEY`)
+
+The call found no key for the decision's provider. Set the variable in the environment, in a `.env` file next to the procedure, or in `.tactus/config.yml`:
+
+```yaml
+typesafe:
+  api_key: "..."
+```
+
+### `tactus run` answers from the mock
+
+`tactus run` uses a decision's mock when the file declares one. The tell is `last_call().model == "mock"` and zero tokens. Ask the real provider with:
+
+```bash
+tactus run procedure.tac --real triage     # one decision
+tactus run procedure.tac --real-all
+```
+
+### `question.box` or images in evidence
+
+Not available. A `question.box` is reported by `tactus validate` and fails when the procedure loads. Use `yes_no`, `choice` or `score` on text evidence.
+
 ## Debugging Checkpoints
 
 View execution trace:

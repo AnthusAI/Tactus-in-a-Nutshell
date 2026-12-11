@@ -117,6 +117,30 @@ worker({tools = {}})                -- no tools this turn
 worker({tools = {search, done}})    -- restrict tools this turn
 ```
 
+### Decisions
+
+A `Decision` asks a decision model closed questions about evidence and returns one answer per question. See Decisions Reference.
+
+```lua
+triage = Decision {
+  provider = "typesafe",
+  model = "jev-1.14.0",
+  questions = {
+    wants_refund = question.yes_no { "The customer is asking for a refund.", yes_above = 0.7, no_below = 0.3 },
+    queue = question.choice { "Which queue?", options = { "billing", "technical", "sales" } },
+    urgency = question.score { "How urgent?", levels = { "low", "medium", "high" } },
+  }
+}
+```
+
+**Callable decision syntax:**
+
+```lua
+local answers = triage(input.message)
+local answers = triage(input.message, { questions = { ... } })
+local last_call = triage.last_call()
+```
+
 ### Procedures
 
 Procedures are declared with `Procedure { ... }` (unnamed, defaults to `"main"`). Sub-procedures can be assigned to variables:

@@ -14,7 +14,7 @@ tactus trace-export <run-id> trace.json
 ## What to Look For
 
 - **Stop reason**: why the run ended (done tool, iteration cap, error, stop request)
-- **Stage history**: where it got stuck
+- **State**: where it got stuck, if the procedure records a `state.phase`
 - **Checkpoint timeline**: the last successful checkpoint before failure
 - **Tool calls**: wrong tool, missing tool, wrong args, unexpected frequency
 
@@ -29,13 +29,11 @@ tactus trace-export <run-id> trace.json
 
 Trace checkpoints may include source locations (file + line). Use these to jump to the exact line that produced a checkpoint and inspect the surrounding logic.
 
-## Quick Pattern: Add Stage Markers
+## Quick Pattern: Add Phase Markers
 
 ```lua
-Stages({"start", "research", "review", "complete"})
-Stage.set("start")
--- ...
-Stage.set("research")
--- ...
-Stage.set("complete")
+state.phase = "research"
+Log.info("phase changed", {phase = state.phase})
 ```
+
+`Stages` and `Stage.*` no longer exist; a phase is an ordinary state value.

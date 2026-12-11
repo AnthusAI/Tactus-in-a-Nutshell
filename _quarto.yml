@@ -31,10 +31,11 @@ book:
         - chapters/07-files-and-data-io.qmd
         - chapters/08-sandboxing-and-security.qmd
         - chapters/19-policy-reference.qmd
+        - chapters/22-trust-fit-and-threat-model.qmd
     - part: "III. Orchestration & Reliability"
       chapters:
         - chapters/09-durable-execution-patterns.qmd
-        - chapters/10-state-and-stages.qmd
+        - chapters/10-state.qmd
         - chapters/11-human-in-the-loop.qmd
         - chapters/20-hosts-and-deployment.qmd
         - chapters/21-reactive-agents-from-short-runs.qmd

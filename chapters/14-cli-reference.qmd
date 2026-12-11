@@ -28,6 +28,9 @@ tactus run procedure.tac --mock-all --real done
 tactus run procedure.tac --sandbox
 tactus run procedure.tac --no-sandbox
 
+# Without Docker, File and os.getenv are closed by default; the operator opens them
+tactus run procedure.tac --no-sandbox --allow-files /data --allow-env SERVICE_REGION
+
 # Operator policy (both this and the procedure's Policy block must allow an action)
 tactus run procedure.tac --policy operator.dw
 

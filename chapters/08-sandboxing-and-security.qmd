@@ -1,11 +1,13 @@
 # Sandboxing and Security
 
-Tactus is built for running untrusted or semi-trusted agent code safely. The core idea is **capability control**:
+Tactus controls what agents and procedure code can reach. The core idea is **capability control**:
 
 - Lua code runs in a restricted VM
 - the runtime can run inside a Docker sandbox
-- tools are the only way to “reach out” (filesystem, network, secrets)
+- tools are the only way for an agent to “reach out”
 - an optional **policy** decides which actions a procedure may take (see the Policy Reference chapter)
+
+The Lua VM keeps honest code, including mistakes made by a model, inside those capabilities. It is **not** a wall against code written to break out. For a procedure you do not trust, use the Docker sandbox. See Trust, Fit, and Threat Model for who is trusted and what each layer promises.
 
 ## Layers
 
@@ -26,13 +28,29 @@ Removed from procedure code: the `python` bridge (the `python` global no longer 
 - Other Python objects are opaque: procedure code can pass them back but not read them.
 - Optional limits: `lua_sandbox: { memory_limit_mb: 256, time_budget_seconds: 30 }` in configuration.
 
-## Sandbox Defaults
+## Without Docker
 
-In typical setups, procedures run in a Docker container with:
+`tactus run` requires Docker unless you pass `--no-sandbox`. The IDE uses Docker when it is available. Embedding with `TactusRuntime` never starts a container. In those cases only the Lua sandbox is present, and it is enforced in the same process as the procedure. As of Tactus 0.56.0:
 
-- no network access by default
-- no secret environment variables inside the container
-- a workspace mount that can be destroyed after the run
+| Capability | Default without Docker | How the operator widens it |
+| --- | --- | --- |
+| `File` and `tactus.io` | Only the procedure's folder | `--allow-files <folder>` (`File` only) |
+| `os.getenv` | `nil`, except `TACTUS_MOCK_MODE` | `--allow-env <NAME>` |
+| The runtime's own files (`.tactus`, `.tac`, the `--policy` file, saved state) | Refused | Cannot be allowed |
+| `tactus.web`, `cli.` and `plugin.` tools | Available, with your rights | Operator policy |
+
+Allowed folders and variables come only from the command line, `~/.tactus/config.yml` (`procedure_access:`), `TACTUS_ALLOW_FILE_DIRECTORIES`, `TACTUS_ALLOW_ENVIRONMENT_VARIABLES`, or `TactusRuntime` arguments. Settings shipped beside a procedure are ignored. Reading a variable is also the policy action `env.read`.
+
+These limits stop mistakes and keep a procedure from helping itself to your files and keys. They are not containment of hostile code: a `cli.` or `plugin.` tool runs with your full rights.
+
+## Docker Sandbox Defaults
+
+When the Docker sandbox is used:
+
+- the container holds no provider keys; model calls go through a host-side broker, and a block-list stops common key names from entering
+- the default network is `bridge`, so the container **can** reach the network; set `sandbox.network: none` to seal it
+- the workspace is mounted read-write and is not protected from the procedure
+- the root filesystem is writable and Linux capabilities are not dropped
 
 Configure sandbox behavior in `.tactus/config.yml` (or per-procedure via sidecar):
 
@@ -69,15 +87,15 @@ local r = Host.call("host.ping", {value = 1})
 
 ## Sidecar Files Are Trusted
 
-`{procedure}.tac.yml` can include file paths and command configuration (e.g., MCP servers). Treat sidecars as trusted inputs.
+`{procedure}.tac.yml` can include file paths, mounts, sandbox settings and command configuration (e.g., MCP servers). Treat sidecars as trusted inputs, which means a sidecar from someone else is code you are choosing to run. It cannot widen `File` or environment access.
 
 ## Volume Mount Trust Boundaries
 
 **Default behavior**: Current directory mounted to `/workspace:rw`
 
 **Trust model**:
-- `.tac` files: Sandboxed Lua code (safe for untrusted sources)
-- `.yml` files: Trusted configuration (volume mounts, network, etc.)
+- `.tac` files: Lua code. Run it in Docker if you do not trust its author
+- `.yml` files: Trusted, operator-level configuration (volume mounts, network, etc.). Treat a sidecar you did not write as untrusted code
 - Volume mounts expose host filesystem to container
 
 **Safety with default mount**:
@@ -97,7 +115,8 @@ Add rules to forbid or condition actions (tool calls, model calls, files, web, s
 
 ## Quick Checklist
 
-- Default to `--sandbox` for anything you wouldn’t run from a random PR
+- Default to `--sandbox` for anything you wouldn’t run from a random PR, and never use `--no-sandbox` for a procedure you do not trust
+- Set `sandbox.network: none` for procedures from strangers
 - Use `tool` access (and per-turn `tools = {...}`) as your capability boundary
 - Add a `Policy` block (and an operator `--policy`) for anything that can send, spend or write
 - Checkpoint nondeterministic operations (`Step.checkpoint`) when durability matters

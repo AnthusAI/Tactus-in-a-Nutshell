@@ -11,26 +11,28 @@ Keep this book on your desk (or in a browser tab) when you're writing Tactus cod
 - **Syntax Quick Reference** — `.tac` file shape, declarations, Lua control flow
 - **Types and Schemas** — input/output/state contracts, `field.*` builders
 - **Templates and Prompting** — `{input.*}` / `{state.*}` templating and prompt hooks
-- **Primitives Reference** — the core callable surface (agents, tools, state, stages, HITL, etc.)
+- **Primitives Reference** — the core callable surface (agents, tools, state, HITL, etc.)
 
 **Part II: Tools & Capabilities**
 
 - **Configuration Reference** — config cascade, tool discovery, sandbox settings
 - **Tools and Toolsets** — stdlib, Lua tools, toolsets, MCP tools, brokered host tools
 - **Files and Data I/O** — `File.*`, `Json.*`, `tactus.io.fs`, determinism patterns
-- **Sandboxing and Security** — trust zones, secrets, safe defaults
+- **Sandboxing and Security** — layers, defaults with and without Docker, secrets
+- **Policy Reference** — Dogwood rules, author and operator policy
+- **Trust, Fit, and Threat Model** — who is trusted, when Tactus is the wrong tool, threat model summary
 
 **Part III: Orchestration & Reliability**
 
 - **Durable Execution Patterns** — checkpointing, retries, idempotency, stop requests
-- **State and Stages** — durable variables + observability
+- **State** — durable variables and progress tracking
 - **Human-in-the-Loop** — approvals, input, review, escalation
 - **Hosts and Deployment** — hosts, durability and reactive agents as separate ideas; local, Lambda, durable Lambda and AgentCore; the always-on reactive procedure; `tactus agentcore`
 - **Reactive Agents from Short Runs** — sessions, `tactus run --session`, `ShortRunHost`, the Lambda handler, `--short-run-session`
 
 **Part IV: Testing & Operations**
 
-- **BDD Step Reference** — built-in Gherkin steps (tools, stages, stop reasons, etc.)
+- **BDD Step Reference** — built-in Gherkin steps (tools, state, stop reasons, etc.)
 - **Evaluations Reference** — `Evaluations({})` and evaluators for quality gates
 - **CLI Reference** — run/validate/test/eval/trace/ide/sandbox commands
 - **Tracing and Debugging** — how to read a run and find what went wrong

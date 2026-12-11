@@ -2,6 +2,28 @@
 
 Tactus provides small, sandbox-friendly file and serialization helpers for common workflows.
 
+## Where Procedure Code Can Read and Write
+
+Since Tactus 0.56.0, `File` and `tactus.io` work only inside the folder that holds the `.tac` file, and a relative path resolves against that folder, not the folder you ran the command from.
+
+| Path | Result |
+| --- | --- |
+| `data/input.csv` | Resolved inside the procedure's folder |
+| `../elsewhere.txt`, or an absolute path outside the folder | Refused |
+| Anything in a `.tactus` or `.tac` folder, the operator's `--policy` file, saved state, traces, `*.policy-events.jsonl` | Refused, with no setting to allow it |
+| An absolute path through `tactus.io.*` | Refused |
+
+The operator, never the procedure, can allow another folder for `File`. `tactus.io` always stays inside the procedure's folder.
+
+| Where | How |
+| --- | --- |
+| One run | `tactus run report.tac --no-sandbox --allow-files /data` |
+| Every run on this machine | `procedure_access.file_directories` in `~/.tactus/config.yml` |
+| A deployed host | `TACTUS_ALLOW_FILE_DIRECTORIES` (folders separated by `:`) |
+| Your own application | `TactusRuntime(..., allowed_file_directories=["/data"])` |
+
+Settings in a sidecar `.tac.yml` or a project `.tactus/config.yml` are ignored. A policy can narrow access further: file rules see the path relative to the procedure's folder when the file is inside it. Upgrading from 0.55 or earlier: versions up to 0.55 accepted any path. See `UPGRADING.md` in the Tactus repository.
+
 ## File
 
 ```lua

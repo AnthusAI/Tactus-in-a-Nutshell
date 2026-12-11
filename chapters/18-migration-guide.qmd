@@ -69,7 +69,16 @@ app = graph.compile(checkpointer=memory)
 
 ```lua
 local done = require("tactus.tools.done")
-worker = Agent { model = "openai/gpt-4o-mini", tools = {search, done} }
+search = Tool {
+  description = "Search the web",
+  input = {query = field.string{required = true}},
+  function(args) return "results for " .. args.query end
+}
+worker = Agent {
+  model = "openai/gpt-4o-mini",
+  system_prompt = "Research the task, then call done.",
+  tools = {search, done}
+}
 
 Procedure {
   function(input)
@@ -142,6 +151,15 @@ Older examples often use “named blocks” (e.g., `Agent "worker" { ... }`). In
 worker = Agent { ... }
 repeat worker() until done.called()
 ```
+
+`Stages({...})` and `Stage.set(...)`, `Stage.advance(...)`, `Stage.current()`, `Stage.is(...)` and `Stage.history()` no longer exist in Tactus 0.56.0. Calling them fails at load time. Replace them with `state`:
+
+```lua
+state.phase = "executing"
+State.append("phase_history", "executing")
+```
+
+The BDD steps that asserted on stages (`the stage should be ...`, `we are in stage ...`) are gone too. Use `Then the state phase should be executing`.
 
 ## Script Mode (Zero-Wrapper)
 

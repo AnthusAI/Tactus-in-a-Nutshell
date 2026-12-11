@@ -1,6 +1,6 @@
 # BDD Step Reference
 
-Built-in Gherkin steps are designed to assert orchestration behavior (tools, stages, state, stop reasons, iterations).
+Built-in Gherkin steps are designed to assert orchestration behavior (tools, state, stop reasons, iterations).
 
 ## Tool Steps
 
@@ -12,14 +12,13 @@ Then the search tool should be called exactly 2 times
 Then the search tool should be called with query=test
 ```
 
-## Stage Steps
+## Lifecycle Steps
 
 ```gherkin
 Given the procedure has started
-Then the stage should be processing
-Then the stage should transition from planning to executing
-Given we are in stage complete
 ```
+
+The stage steps (`the stage should be ...`, `we are in stage ...`) were removed along with `Stages` and `Stage.*`. Assert on `state` instead, for example `Then the state phase should be complete`.
 
 ## State Steps
 

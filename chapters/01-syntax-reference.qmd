@@ -46,15 +46,12 @@ Model "sentiment" {
   }
 }
 
--- Optional: declare the allowed stage names
-Stages({"researching", "writing", "complete"})
-
 -- The procedure (unnamed; defaults to "main")
 Procedure {
   input = { topic = field.string{required = true} },
   output = { findings = field.string{required = true} },
   function(input)
-    Stage.set("researching")
+    state.phase = "researching"
     repeat researcher() until done.called()
     return {findings = done.last_result()}
   end

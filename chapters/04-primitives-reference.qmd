@@ -42,16 +42,14 @@ State.append("items", "x")
 local snapshot = State.all()
 ```
 
-## Stages (`Stages(...)` and `Stage.*`)
+## Tracking Progress
+
+`Stages(...)` and `Stage.*` were removed. Keep progress in `state`:
 
 ```lua
-Stages({"planning", "executing", "complete"})
-
-Stage.set("planning")
-Stage.advance("executing")
-local s = Stage.current()
-local ok = Stage.is("complete")
-local history = Stage.history()
+state.phase = "executing"
+State.append("phase_history", "executing")
+local is_complete = state.phase == "complete"
 ```
 
 ## Iterations / Stop

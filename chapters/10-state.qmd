@@ -1,0 +1,65 @@
+# State
+
+`state` holds the durable variables of a procedure. Anything you put in it is saved with the run, shows up in traces, and can be asserted on in specifications.
+
+::: {.callout-warning}
+**`Stages(...)` and `Stage.*` no longer exist.** Older versions of this book taught them. In Tactus 0.56.0 `Stages` is a nil global, so a procedure that calls it fails at load with `attempt to call a nil value (global 'Stages')`. Note that `tactus validate` still passes such a file, because it only checks syntax. Record progress in `state` instead, as shown below.
+:::
+
+## State (`state` and `State.*`)
+
+```lua
+state.items_done = (state.items_done or 0) + 1
+state.last_error = nil
+```
+
+Helpers:
+
+```lua
+State.increment("count")
+State.increment("count", 5)
+State.append("events", {type = "processed", id = 123})
+local snapshot = State.all()
+```
+
+| Form | Use |
+| --- | --- |
+| `state.name = value` | Set or clear a variable. Assigning `nil` clears it |
+| `State.increment(name, amount)` | Add to a number. `amount` defaults to 1 |
+| `State.append(name, value)` | Add to a list, creating it if needed |
+| `State.all()` | A copy of everything, as a table |
+
+## Tracking Progress
+
+With no built-in stage tracker, name your phases yourself. Keep the current phase in one variable and the history in a list, and log each change:
+
+```lua
+local function enter_phase(phase_name)
+  state.phase = phase_name
+  State.append("phase_history", phase_name)
+  Log.info("phase changed", {phase = phase_name})
+end
+```
+
+A phase is then an ordinary state value. It is saved with the run, so a resumed run knows where it was, and it appears in the trace and in the `State.all()` snapshot.
+
+## Phase-First Procedure Skeleton
+
+```lua {file="code/chapter-10/phase-tracking.tac" show-path="true"}
+```
+
+Run the specification with mocks, no model key needed:
+
+```bash
+tactus test code/chapter-10/phase-tracking.tac --mock
+```
+
+## Asserting On State
+
+```gherkin
+Then the state phase should be complete
+Then the state phase should exist
+Then the state should contain phase_history
+```
+
+See the BDD Step Reference for the full list.

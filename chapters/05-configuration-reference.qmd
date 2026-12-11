@@ -14,6 +14,14 @@ aws:
 default_provider: "openai"
 default_model: "gpt-4o-mini"
 
+# Decision models (see Decisions Reference)
+typesafe:
+  api_key: "..."                  # keep private
+openai:
+  api_key: "..."
+default_decision_provider: "typesafe"
+default_decision_model: "jev-1.14.0"
+
 # Python plugin tool discovery
 tool_paths:
   - "./tools"
@@ -88,6 +96,11 @@ sandbox:
 | `AWS_SECRET_ACCESS_KEY` | AWS secret key |
 | `AWS_DEFAULT_REGION` | AWS region |
 | `GOOGLE_API_KEY` | Google API key |
+| `TYPESAFE_API_KEY` | Typesafe (Jev) key for `Decision` with `provider = "typesafe"`; config `typesafe.api_key` |
+| `DEFAULT_DECISION_PROVIDER` | `provider` for a `Decision` that names none; config `default_decision_provider` |
+| `DEFAULT_DECISION_MODEL` | `model` for a `Decision` that names none; config `default_decision_model` |
+
+`OPENAI_API_KEY` (config `openai.api_key`) is also the key for `Decision` with `provider = "openai"`. Decision keys are read from the environment, from a `.env` file next to the procedure, or from `.tactus/config.yml`.
 
 ## Configuration Priority
 

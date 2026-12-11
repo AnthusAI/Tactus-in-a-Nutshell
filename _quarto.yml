@@ -24,6 +24,7 @@ book:
         - chapters/02-types-and-schemas.qmd
         - chapters/03-templates-and-prompting.qmd
         - chapters/04-primitives-reference.qmd
+        - chapters/23-decisions-reference.qmd
     - part: "II. Tools & Capabilities"
       chapters:
         - chapters/05-configuration-reference.qmd

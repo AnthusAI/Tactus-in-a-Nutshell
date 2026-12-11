@@ -12,6 +12,7 @@ Keep this book on your desk (or in a browser tab) when you're writing Tactus cod
 - **Types and Schemas** — input/output/state contracts, `field.*` builders
 - **Templates and Prompting** — `{input.*}` / `{state.*}` templating and prompt hooks
 - **Primitives Reference** — the core callable surface (agents, tools, state, HITL, etc.)
+- **Decisions Reference** — `Decision` blocks, `question.*` builders, answers, verdicts, providers, mocks, policy
 
 **Part II: Tools & Capabilities**
 

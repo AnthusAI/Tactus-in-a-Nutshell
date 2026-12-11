@@ -7,7 +7,7 @@ Tactus records execution traces (agent turns, tool calls, checkpoints, HITL paus
 ```bash
 tactus trace-list
 tactus trace-show <run-id>
-tactus trace-show <run-id> --checkpoint 12
+tactus trace-show <run-id> --position 12
 tactus trace-export <run-id> trace.json
 ```
 

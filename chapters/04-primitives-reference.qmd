@@ -12,6 +12,34 @@ worker({tools = {search, done}})  -- restrict tools
 worker({temperature = 0.2})
 ```
 
+## Decisions (Callable Syntax)
+
+A `Decision` is declared once and called like a function. Fields, limits, providers, mocks and policy are in Decisions Reference.
+
+```lua
+local answers = triage(input.message)                            -- string evidence
+local answers = triage({ message = input.message, plan = "pro" }) -- named parts
+local answers = triage(input.message, { questions = {
+  promises_refund = question.yes_no { "The reply promises a refund.", yes_above = 0.5 },
+} })
+
+answers.wants_refund.probability
+answers.wants_refund.verdict      -- "yes", "no" or "unsure"; only with a threshold
+answers.queue.choice
+answers.urgency.level
+
+local last_call = triage.last_call()   -- nil before the first call
+```
+
+| Builder | Fields | Answer fields |
+| --- | --- | --- |
+| `question.yes_no { "instruction" }` | `yes`, `no`, `yes_above`, `no_below` | `probability`, `verdict` |
+| `question.choice { "instruction", options = ... }` | `options` (2 to 255), `unsure_below` | `choice`, `confidence`, `probabilities`, `verdict` |
+| `question.score { "instruction", levels = ... }` | `levels` (ordered list of 2 to 10), `unsure_below` | `score` (0-based), `level`, `confidence`, `probabilities`, `verdict` |
+| `question.box { ... }` | not available; fails at load | |
+
+Every answer also has `type` and `refused`.
+
 ## Tools (Handles)
 
 Tools are variables (either `Tool { ... }` or `require(...)`).

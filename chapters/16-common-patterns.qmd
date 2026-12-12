@@ -7,6 +7,11 @@ Quick rule:
 - Use an **Agent** when you need multi-turn reasoning, tool calls, or conversation state.
 - Use a **Model** when you want a stateless, schema-first prediction (`input -> output`) that you can train, version, and evaluate.
 
+## Agent vs Decision
+
+- Use a **Decision** for a yes or no, a category or a rating with a number you can put a threshold on, for many checks on the same evidence, or for a check that gates an action in policy.
+- Use an **Agent** for written text, a plan, tool calls or a multi-step conversation.
+
 ## The Done Tool Pattern
 
 Standard pattern for agent completion:
@@ -59,6 +64,28 @@ if approved then
 else
     Log.info("Cancelled by user")
 end
+```
+
+## A Decision Guards an Action
+
+Policy lets `send_reply` run only after `reply_check` answered `safe_to_send` with the verdict `"yes"` in the last five minutes, whatever the procedure's code does. An unsure answer is not a pass.
+
+```lua {file="code/chapter-16/decision-guards-an-action.tac" show-path="true"}
+```
+
+```bash
+tactus test code/chapter-16/decision-guards-an-action.tac --mock
+```
+
+## "Unsure" Goes to a Person
+
+Treat `"unsure"` as its own branch. The decision's answers are saved, so the provider is not asked again when the run resumes.
+
+```lua {file="code/chapter-16/decision-unsure-to-a-person.tac" show-path="true"}
+```
+
+```bash
+tactus test code/chapter-16/decision-unsure-to-a-person.tac --mock
 ```
 
 ## Multi-Agent Handoff

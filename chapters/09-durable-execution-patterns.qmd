@@ -30,6 +30,21 @@ Use this for:
 - expensive preprocessing
 - external calls you wrap as deterministic tools
 
+## Decisions Are Checkpointed
+
+Each `Decision` call is one checkpoint (`decision_ask`). It holds the answers and the facts about the call, never the evidence.
+
+```lua
+local answers = reply_check(input.draft_reply)
+local approved = true
+if answers.safe_to_send.verdict == "unsure" then
+  approved = Human.approve({ message = "Send this reply?" })
+end
+```
+
+- After the pause, the call returns the saved answers. The provider is not asked again and the answers cannot differ.
+- A complete program is in Common Patterns ("Unsure" Goes to a Person).
+
 ## Retry and Backoff
 
 ```lua

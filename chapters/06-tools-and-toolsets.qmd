@@ -21,7 +21,7 @@ slugify = Tool {
   function(args) return string.lower(args.text):gsub("%s+", "-") end
 }
 
-worker = Agent { model = "openai/gpt-4o-mini", tools = {slugify, done} }
+worker = Agent { model = "openai/gpt-6-luna", tools = {slugify, done} }
 ```
 
 ## Lua Toolsets (`Toolset { type = "lua" }`)
@@ -39,7 +39,7 @@ math = Toolset {
   }
 }
 
-calculator = Agent { model = "openai/gpt-4o-mini", tools = {math, done} }
+calculator = Agent { model = "openai/gpt-6-luna", tools = {math, done} }
 ```
 
 ## Python Plugin Tools (`tool_paths`)
@@ -67,7 +67,7 @@ Then reference the MCP server's toolset by its server name:
 
 ```lua
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   tools = {"filesystem", done}
 }
 ```
@@ -79,14 +79,14 @@ Toolset "filesystem_tools" {
   use = "mcp.filesystem"
 }
 
-worker = Agent { model = "openai/gpt-4o-mini", tools = {"filesystem_tools", done} }
+worker = Agent { model = "openai/gpt-6-luna", tools = {"filesystem_tools", done} }
 ```
 
 If you want to restrict an agent to a subset of tools, use an include filter:
 
 ```lua
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   tools = {
     {name = "filesystem", include = {"filesystem_read_file", "filesystem_write_file"}},
     done

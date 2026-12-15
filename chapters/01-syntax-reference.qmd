@@ -17,7 +17,7 @@ search = Tool {
 
 -- Agents (assignment-based; tools are variables, not strings)
 researcher = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "Research {input.topic}. Call done when finished.",
   tools = {search, done}
 }
@@ -185,7 +185,7 @@ math_tools = Toolset {
   }
 }
 
-calculator = Agent { model = "openai/gpt-4o-mini", tools = {math_tools, done} }
+calculator = Agent { model = "openai/gpt-6-luna", tools = {math_tools, done} }
 ```
 
 ## Schemas (Input/Output/State)

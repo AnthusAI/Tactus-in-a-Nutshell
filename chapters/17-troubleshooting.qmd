@@ -11,7 +11,7 @@ Agent referenced but not defined:
 researcher()
 
 -- Right: Define the agent (assignment-based) first
-researcher = Agent { model = "openai/gpt-4o-mini", system_prompt = "...", tools = {done} }
+researcher = Agent { model = "openai/gpt-6-luna", system_prompt = "...", tools = {done} }
 researcher()
 ```
 
@@ -25,7 +25,7 @@ use `model = "openai/..."`:
 worker = Agent { system_prompt = "...", tools = {done} }
 
 -- Right
-worker = Agent { model = "openai/gpt-4o-mini", system_prompt = "...", tools = {done} }
+worker = Agent { model = "openai/gpt-6-luna", system_prompt = "...", tools = {done} }
 ```
 
 ### "Required output field missing"
@@ -53,11 +53,11 @@ Tool not enabled for that agent turn:
 local done = require("tactus.tools.done")
 
 search = Tool { description = "Search", input = {query = field.string{required = true}}, function(args) return "..." end }
-worker = Agent { model = "openai/gpt-4o-mini", tools = {done} }
+worker = Agent { model = "openai/gpt-6-luna", tools = {done} }
 -- search exists, but worker can't call it
 
 -- Right
-worker = Agent { model = "openai/gpt-4o-mini", tools = {search, done} }
+worker = Agent { model = "openai/gpt-6-luna", tools = {search, done} }
 ```
 
 ## Decisions
@@ -132,7 +132,7 @@ cat .tactus/config.yml
 
 ### Slow execution
 
-- Check model selection (gpt-4o-mini faster than gpt-4o)
+- Check model selection (gpt-6-luna faster than gpt-4o)
 - Review token usage
 - Consider caching or `Step.checkpoint(...)` for expensive deterministic work
 

@@ -30,7 +30,7 @@ Most commonly:
 
 ```lua
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   prepare = function()
     return {now = os.date(), cwd = context.cwd}
   end,

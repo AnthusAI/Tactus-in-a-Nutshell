@@ -20,7 +20,7 @@ Standard pattern for agent completion:
 local done = require("tactus.tools.done")
 
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "Do the task. Call done when finished.",
   tools = {done}
 }

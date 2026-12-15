@@ -1,7 +1,7 @@
 local done = require("tactus.tools.done")
 
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "Do the work, then call done.",
   tools = {done}
 }

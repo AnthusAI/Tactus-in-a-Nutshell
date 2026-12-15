@@ -75,7 +75,7 @@ search = Tool {
   function(args) return "results for " .. args.query end
 }
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "Research the task, then call done.",
   tools = {search, done}
 }

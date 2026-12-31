@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '29 6 * * 1'
 
 jobs:
   test:
@@ -18,46 +21,55 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Tactus (pinned to book target if configured)
+      - name: Install Tactus (the release the book targets; the latest release on the weekly run)
         run: |
           set -euo pipefail
 
           repo=""
           commit=""
 
-          if [[ -f tactus-target.yml ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" != "schedule" && -f tactus-target.yml ]]; then
             repo="$(sed -n 's/^tactus_repo: //p' tactus-target.yml | head -n1 || true)"
             commit="$(sed -n 's/^tactus_commit: //p' tactus-target.yml | head -n1 || true)"
           fi
 
           if [[ -n "${repo}" && -n "${commit}" && "${commit}" != "unknown" ]]; then
             echo "Installing Tactus from ${repo}@${commit}"
-            pip install "git+https://github.com/${repo}.git@${commit}" || pip install tactus
+            pip install "tactus[cli] @ git+https://github.com/${repo}.git@${commit}" boto3 behave
           else
-            echo "Installing Tactus from PyPI"
-            pip install tactus
+            echo "Installing the latest Tactus from PyPI"
+            pip install --upgrade "tactus[cli]" boto3 behave
           fi
+          tactus --version
         shell: bash
 
       - name: Check book snippet includes
         run: python scripts/check-snippet-includes.py
 
-      - name: Validate all examples
+      - name: Validate every example
+        shell: bash
         run: |
-          for file in code/**/*.tac; do
-            if [ -f "$file" ]; then
-              echo "Validating $file..."
-              tactus validate "$file"
-            fi
-          done
+          failures=0
+          while IFS= read -r file; do
+            echo "Validating ${file}..."
+            tactus validate "${file}" || failures=$((failures + 1))
+          done < <(find code -name '*.tac' | sort)
+          echo "${failures} example(s) failed validation"
+          exit "${failures}"
 
-      - name: Test all examples (BDD specs)
+      - name: Test every example that has specifications (mocked models)
+        shell: bash
         run: |
-          for file in code/**/*.tac; do
-            if [ -f "$file" ]; then
-              echo "Testing $file..."
-              tactus test "$file" || true
+          failures=0
+          without_specifications=0
+          while IFS= read -r file; do
+            if ! grep -qE 'Specifications?\(' "${file}"; then
+              echo "No specifications in ${file}"
+              without_specifications=$((without_specifications + 1))
+              continue
             fi
-          done
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+            echo "Testing ${file}..."
+            tactus test "${file}" --mock || failures=$((failures + 1))
+          done < <(find code -name '*.tac' | sort)
+          echo "${failures} example(s) failed; ${without_specifications} have no specifications"
+          exit "${failures}"

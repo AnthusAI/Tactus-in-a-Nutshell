@@ -19,7 +19,7 @@ Procedure {
     repeat worker() until done.called() or Iterations.exceeded(20)
 
     enter_phase("complete")
-    return {result = done.last_result() or ""}
+    return {result = state.phase}
   end
 }
 
